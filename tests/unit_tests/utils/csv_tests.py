@@ -182,6 +182,28 @@ def test_df_to_escaped_csv():
     assert df_to_escaped_csv(df, encoding="utf8", index=False) == '0\n1\n""\n'
 
 
+def test_df_to_escaped_csv_preserves_trailing_newline():
+    """Regression test for #4: multi-line cells with trailing newlines must be
+    preserved, even when the DataFrame has a non-default index (e.g. after a
+    filter or slice)."""
+
+    df = pd.DataFrame(
+        data={"text": ["line1\nline2\n", "\n", "no-newline"]},
+        index=[2, 5, 7],
+    )
+
+    result = df_to_escaped_csv(df, encoding="utf8", index=False, header=False)
+
+    import csv as csv_mod
+    import io
+
+    rows = list(csv_mod.reader(io.StringIO(result), escapechar="\\"))
+    assert len(rows) == 3, f"expected 3 rows, got {len(rows)}: {rows}"
+    assert rows[0] == ["line1\nline2\n"]
+    assert rows[1] == ["\n"]
+    assert rows[2] == ["no-newline"]
+
+
 def test_get_chart_dataframe_returns_none_when_no_content(
     monkeypatch: pytest.MonkeyPatch,
 ):

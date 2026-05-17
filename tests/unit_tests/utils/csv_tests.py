@@ -16,6 +16,9 @@
 # under the License.
 
 
+import csv as csv_mod
+import io
+
 import pandas as pd
 import pyarrow as pa
 import pytest  # noqa: F401
@@ -317,3 +320,26 @@ def test_get_chart_dataframe_preserves_na_string_values(
     last_name_values = df[("last_name",)].values
     assert last_name_values[0] == "Smith"
     assert last_name_values[1] == "NA"
+
+
+def test_df_to_escaped_csv_preserves_trailing_newline():
+    """Regression test for GH#10: trailing newline on multi-line string cells.
+
+    The escape loop used label-based ``df.at[idx]`` with the positional
+    integer from ``enumerate()``.  When the DataFrame carries a non-default
+    index the values were silently written to wrong rows, causing trailing
+    newlines (and other content) to appear stripped.
+    """
+    df = pd.DataFrame(
+        data={"value": ["line1\nline2\n", "\n", "normal"]},
+        index=[2, 0, 1],
+    )
+
+    result = df_to_escaped_csv(df, encoding="utf8", index=False)
+
+    rows = list(csv_mod.reader(io.StringIO(result)))
+    assert len(rows) == 4, f"Expected header + 3 data rows, got {len(rows)}"
+
+    assert rows[1] == ["line1\nline2\n"]
+    assert rows[2] == ["\n"]
+    assert rows[3] == ["normal"]

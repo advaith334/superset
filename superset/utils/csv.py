@@ -72,11 +72,11 @@ def df_to_escaped_csv(df: pd.DataFrame, **kwargs: Any) -> Any:
     df = df.rename(columns=escape_values)
 
     # Escape csv values
-    for name, column in df.items():
+    for col_idx, (name, column) in enumerate(df.items()):
         if column.dtype == np.dtype(object):
-            for idx, value in enumerate(column.values):
+            for row_idx, value in enumerate(column.values):
                 if isinstance(value, str):
-                    df.at[idx, name] = escape_value(value)
+                    df.iat[row_idx, col_idx] = escape_value(value)
 
     return df.to_csv(escapechar="\\", **kwargs)
 

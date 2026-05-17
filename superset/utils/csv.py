@@ -28,7 +28,7 @@ from superset.utils.core import GenericDataType
 
 logger = logging.getLogger(__name__)
 
-negative_number_re = re.compile(r"^-[0-9.]+$")
+negative_number_re = re.compile(r"^-[0-9.]+\Z")
 
 # This regex will match if the string starts with:
 #

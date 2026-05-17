@@ -16,6 +16,9 @@
 # under the License.
 
 
+import csv as csv_mod
+import io
+
 import pandas as pd
 import pyarrow as pa
 import pytest  # noqa: F401
@@ -23,10 +26,7 @@ from pandas.api.types import is_datetime64_any_dtype
 
 from superset.utils import csv, json
 from superset.utils.core import GenericDataType
-from superset.utils.csv import (
-    df_to_escaped_csv,
-    get_chart_dataframe,
-)
+from superset.utils.csv import df_to_escaped_csv, get_chart_dataframe
 
 
 def test_escape_value():
@@ -62,6 +62,10 @@ def test_escape_value():
 
     result = csv.escape_value(" =10+2")
     assert result == "' =10+2"
+
+    # Values with trailing newlines must not be treated as negative numbers
+    result = csv.escape_value("-10\n")
+    assert result == "'-10\n"
 
 
 def fake_get_chart_csv_data_none(chart_url, auth_cookies=None):
@@ -140,6 +144,32 @@ def fake_get_chart_csv_data_with_na_values(chart_url, auth_cookies=None):
         ]
     }
     return json.dumps(fake_result).encode("utf-8")
+
+
+def test_df_to_escaped_csv_preserves_trailing_newlines():
+    """Regression test: trailing newlines in multi-line cells must survive export."""
+    df = pd.DataFrame(
+        data={
+            "value": [
+                "hello\n",
+                "-10\n",
+                "\n",
+                "line1\nline2\n",
+            ]
+        }
+    )
+
+    escaped_csv_str = df_to_escaped_csv(df, encoding="utf8", index=False)
+
+    reader = csv_mod.reader(io.StringIO(escaped_csv_str))
+    header = next(reader)
+    rows = [row[0] for row in reader if row]
+
+    assert rows[0] == "hello\n"
+    # "-10\n" is not a pure negative number; it must be escaped
+    assert rows[1] == "'-10\n"
+    assert rows[2] == "\n"
+    assert rows[3] == "line1\nline2\n"
 
 
 def test_df_to_escaped_csv():

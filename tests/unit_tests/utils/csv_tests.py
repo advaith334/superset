@@ -182,6 +182,53 @@ def test_df_to_escaped_csv():
     assert df_to_escaped_csv(df, encoding="utf8", index=False) == '0\n1\n""\n'
 
 
+def test_df_to_escaped_csv_preserves_trailing_newline():
+    """Cells whose values contain (or consist of) trailing newlines must
+    survive the CSV-escape round-trip.  Regression test for GH-16."""
+
+    df = pd.DataFrame(
+        data={"value": ["line1\nline2\n", "\n", "no_newline", "a\n"]},
+    )
+
+    escaped_csv = df_to_escaped_csv(df, encoding="utf8", index=False)
+
+    # Parse the CSV back and verify every value is identical to the input.
+    import io
+
+    parsed = pd.read_csv(io.StringIO(escaped_csv))
+    pd.testing.assert_series_equal(
+        parsed["value"],
+        df["value"],
+        check_names=True,
+    )
+
+
+def test_df_to_escaped_csv_with_non_default_index():
+    """escape_value must be applied even when the DataFrame carries a
+    non-default index (e.g. after a filter/slice).  The old
+    enumerate + df.at pattern silently skipped rows whose positional
+    index did not match the label index."""
+
+    df = pd.DataFrame(
+        data={"value": ["=cmd()\n", "+dangerous", "safe\n"]},
+        index=[5, 10, 15],
+    )
+
+    escaped_csv = df_to_escaped_csv(df, encoding="utf8", index=False)
+
+    import io
+
+    parsed = pd.read_csv(io.StringIO(escaped_csv))
+
+    # Values that needed escaping must have a leading single-quote.
+    assert parsed["value"].iloc[0].startswith("'")
+    assert parsed["value"].iloc[1].startswith("'")
+    # The trailing newline on the first cell must be preserved.
+    assert parsed["value"].iloc[0].endswith("\n")
+    # Safe value is unchanged (trailing newline preserved).
+    assert parsed["value"].iloc[2] == "safe\n"
+
+
 def test_get_chart_dataframe_returns_none_when_no_content(
     monkeypatch: pytest.MonkeyPatch,
 ):

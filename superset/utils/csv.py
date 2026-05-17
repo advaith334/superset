@@ -74,7 +74,7 @@ def df_to_escaped_csv(df: pd.DataFrame, **kwargs: Any) -> Any:
     # Escape csv values
     for name, column in df.items():
         if column.dtype == np.dtype(object):
-            for idx, value in enumerate(column.values):
+            for idx, value in zip(df.index, column.values):
                 if isinstance(value, str):
                     df.at[idx, name] = escape_value(value)
 

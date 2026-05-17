@@ -16,6 +16,8 @@
 # under the License.
 
 
+import io
+
 import pandas as pd
 import pyarrow as pa
 import pytest  # noqa: F401
@@ -180,6 +182,28 @@ def test_df_to_escaped_csv():
 
     df = pa.array([1, None]).to_pandas(integer_object_nulls=True).to_frame()
     assert df_to_escaped_csv(df, encoding="utf8", index=False) == '0\n1\n""\n'
+
+
+def test_df_to_escaped_csv_preserves_trailing_newline():
+    """Regression test: trailing newlines in multi-line cells must survive a
+    round-trip through ``df_to_escaped_csv`` even when the DataFrame carries a
+    non-default index (e.g. after a filter or slice)."""
+
+    df = pd.DataFrame(
+        {"text": ["line1\nline2\n", "no_newline", "\n"]},
+        index=[5, 10, 15],
+    )
+
+    csv_str = df_to_escaped_csv(df, encoding="utf8", index=False)
+
+    parsed = pd.read_csv(io.StringIO(csv_str))
+
+    assert len(parsed) == len(df), "row count must not change"
+    for i in range(len(df)):
+        assert parsed["text"].iloc[i] == df["text"].iloc[i], (
+            f"row {i}: expected {df['text'].iloc[i]!r}, "
+            f"got {parsed['text'].iloc[i]!r}"
+        )
 
 
 def test_get_chart_dataframe_returns_none_when_no_content(
